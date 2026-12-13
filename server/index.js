@@ -1,6 +1,11 @@
 const express = require('express');
 const app = express();
 
+app.use('/api/operations/dashboard', (_request, response, next) => {
+  if (process.env.FIREMAN_RELEASE_SHA) response.set('X-Fireman-Revision', process.env.FIREMAN_RELEASE_SHA);
+  next();
+});
+
 const cors = require('cors');
 
 const bodyParser = require('body-parser');
