@@ -101,15 +101,27 @@ function currentDraft() {
     };
 }
 
+function updatePublishedLink(selectedBrand, publishedAt, publishedRevision) {
+    const section = byId('published-site');
+    section.hidden = selectedBrand !== 'ravmag' || !publishedAt;
+    if (!section.hidden) {
+        const url = new URL('https://ravmag.msdevteam.com/');
+        url.searchParams.set('published', publishedRevision);
+        byId('published-site-link').href = url.href;
+    }
+}
+
 async function loadContent() {
     const requested = brand();
     loadedBrand = null;
     content.inert = true;
     byId('content-preview').hidden = true;
+    byId('published-site').hidden = true;
     const result = await api('content/' + requested);
     if (brand() !== requested) return;
     loadedBrand = requested;
     revision = result.revision;
+    updatePublishedLink(requested, result.publishedAt || result.published, result.revision);
     const current = result.draft ?? {};
     set(content, 'headline', current.headline);
     set(content, 'biography', current.biography);
@@ -170,18 +182,50 @@ byId('logout').onclick = () => {
     }
 };
 byId('brand').addEventListener('change', action(loadContent));
-content.addEventListener('submit', action(async () => {
-    const result = await api(contentTarget(), { method: 'PUT', body: { revision, draft: currentDraft() } });
-    revision = result.revision;
-    byId('status').textContent = 'הטיוטה נשמרה.';
-}));
-for (const [id, command, message] of [['publish', 'publish', 'הגרסה השמורה פורסמה.'], ['restore', 'restore', 'הפרסום הקודם שוחזר.']]) {
-    byId(id).addEventListener('click', action(async () => {
-        const result = await api(contentTarget() + '/' + command, { method: 'POST', body: { revision } });
-        revision = result.revision;
-        byId('status').textContent = message;
-    }));
+async function saveCurrentContent(publish) {
+    if (!content.reportValidity()) return;
+    const target = contentTarget();
+    const selectedBrand = loadedBrand;
+    const draft = currentDraft();
+    if (publish && draft.testimonials.some(review => !review.approved)) {
+        throw new Error('יש לסמן אישור לפרסום לכל המלצה לפני הפרסום.');
+    }
+    content.inert = true;
+    byId('brand').disabled = true;
+    try {
+        const saved = await api(target, { method: 'PUT', body: { revision, draft } });
+        revision = saved.revision;
+        if (!publish) {
+            byId('status').textContent = 'הטיוטה נשמרה. לפרסום באתר לחצו על ״שמירה ופרסום באתר״.';
+            return;
+        }
+        const published = await api(target + '/publish', { method: 'POST', body: { revision } });
+        revision = published.revision;
+        updatePublishedLink(selectedBrand, published.publishedAt || published.published, revision);
+        byId('status').textContent = 'התוכן נשמר ופורסם.';
+    } finally {
+        content.inert = false;
+        byId('brand').disabled = false;
+    }
 }
+
+content.addEventListener('submit', action(() => saveCurrentContent(false)));
+byId('publish').addEventListener('click', action(() => saveCurrentContent(true)));
+byId('restore').addEventListener('click', action(async () => {
+    const target = contentTarget();
+    const selectedBrand = loadedBrand;
+    content.inert = true;
+    byId('brand').disabled = true;
+    try {
+        const result = await api(target + '/restore', { method: 'POST', body: { revision } });
+        revision = result.revision;
+        updatePublishedLink(selectedBrand, result.publishedAt || result.published, revision);
+        byId('status').textContent = 'הפרסום הקודם שוחזר.';
+    } finally {
+        content.inert = false;
+        byId('brand').disabled = false;
+    }
+}));
 byId('review-add').onclick = () => addRow('reviews');
 byId('video-add').onclick = () => addRow('videos');
 byId('gallery-add').onclick = () => addRow('gallery');
