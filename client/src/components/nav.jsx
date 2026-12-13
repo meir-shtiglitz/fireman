@@ -65,6 +65,9 @@ const Nav = () => {
                     {isAdmin && <li className="nav-item">
                         <NavLink end className="nav-link selected" to="/tricks">ניהול קסמים</NavLink>
                     </li>}
+                    {isAdmin && <li className="nav-item">
+                        <a className="nav-link" href="/api/operations/dashboard">ניהול תוכן רב־מג</a>
+                    </li>}
                     {isAdmin && <li onClick={() => dispatch(actLogout())} className="nav-item">
                         <NavLink end className="nav-link" to="/">התנתק</NavLink>
                     </li>}
