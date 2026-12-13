@@ -6,10 +6,10 @@ function match(candidate, expected) {
     return timingSafeEqual(digest(candidate), digest(expected));
 }
 
-function ownerAuth(tokens) {
+function ownerAuth(tokens, verifyAdminSession) {
     if (tokens.owner && tokens.owner === tokens.agent) throw new Error('Owner and agent tokens must be distinct');
     const windows = new Map();
-    return (req, res, next) => {
+    return async (req, res, next) => {
         res.set('Cache-Control', 'no-store');
         const now = Date.now();
         if (windows.size >= 2048) {
@@ -24,7 +24,16 @@ function ownerAuth(tokens) {
         const token = req.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
         if (match(token, tokens.owner)) req.operator = 'owner';
         else if (match(token, tokens.agent)) req.operator = 'agent';
-        else return res.status(401).json({ error: 'AUTH_REQUIRED' });
+        else {
+            try {
+                if (!token || !verifyAdminSession || !await verifyAdminSession(token)) {
+                    return res.status(401).json({ error: 'AUTH_REQUIRED' });
+                }
+                req.operator = 'owner';
+            } catch {
+                return res.status(503).json({ error: 'AUTH_UNAVAILABLE' });
+            }
+        }
         next();
     };
 }

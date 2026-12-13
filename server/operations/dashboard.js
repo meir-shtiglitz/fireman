@@ -3,6 +3,12 @@ const content = byId('content');
 const eventForm = byId('event');
 const rangeForm = byId('range');
 let credential = '';
+let usesFiremanSession = false;
+
+function firemanSessionToken() {
+    try { return localStorage.getItem('token') ?? ''; }
+    catch { return ''; }
+}
 let revision = 0;
 let selected = null;
 let draftKey = crypto.randomUUID();
@@ -10,7 +16,8 @@ let loadedBrand = null;
 
 async function api(route, options = {}) {
     const headers = new Headers(options.headers);
-    headers.set('Authorization', 'Bearer ' + credential);
+    const token = usesFiremanSession ? firemanSessionToken() : credential;
+    if (token) headers.set('Authorization', 'Bearer ' + token);
     let body = options.body;
     if (body && !(body instanceof File)) {
         headers.set('Content-Type', 'application/json');
@@ -20,7 +27,8 @@ async function api(route, options = {}) {
     const result = await response.json();
     if (!response.ok) {
         const messages = {
-            AUTH_REQUIRED: 'מפתח הניהול שגוי או בוטל.',
+            AUTH_REQUIRED: usesFiremanSession ? 'נדרשת כניסה לחשבון מנהל בפיירמנטש.' : 'מפתח הניהול שגוי או בוטל.',
+            AUTH_UNAVAILABLE: 'לא ניתן לאמת כרגע את ההתחברות לפיירמנטש. נסו שוב.',
             REVISION_CONFLICT: 'הנתונים השתנו. טענו אותם מחדש לפני שינוי.',
             SCHEDULE_CONFLICT: 'נמצאה חפיפה ביומן. בדקו את השעה ואת משך ההופעה.',
             CALENDAR_NOT_READY: 'אישור אירועים עדיין לא הופעל בשרת.',
@@ -121,21 +129,46 @@ function contentTarget() {
     return 'content/' + loadedBrand;
 }
 
+async function connectDashboard() {
+    const capabilities = await api('capabilities');
+    document.querySelectorAll('[data-bookings]').forEach(section => { section.hidden = !capabilities.bookings; });
+    await loadContent();
+    byId('workspace').hidden = false;
+    byId('login-panel').hidden = true;
+}
+
 byId('login').addEventListener('submit', action(async event => {
     credential = val(event.currentTarget, 'token');
     set(event.currentTarget, 'token', '');
-    try {
-        const capabilities = await api('capabilities');
-        document.querySelectorAll('[data-bookings]').forEach(section => { section.hidden = !capabilities.bookings; });
-        await loadContent();
-    } catch (error) {
+    try { await connectDashboard(); }
+    catch (error) {
         credential = '';
         throw error;
     }
-    byId('workspace').hidden = false;
-    byId('login').hidden = true;
 }));
-byId('logout').onclick = () => location.reload();
+
+async function openDashboard() {
+    if (firemanSessionToken()) {
+        usesFiremanSession = true;
+        try {
+            await connectDashboard();
+            return;
+        } catch (error) {
+            usesFiremanSession = false;
+            byId('status').textContent = error.message;
+        }
+    }
+    byId('login-panel').hidden = false;
+}
+
+byId('logout').onclick = () => {
+    if (usesFiremanSession) {
+        localStorage.removeItem('token');
+        location.assign('/login');
+    } else {
+        location.reload();
+    }
+};
 byId('brand').addEventListener('change', action(loadContent));
 content.addEventListener('submit', action(async () => {
     const result = await api(contentTarget(), { method: 'PUT', body: { revision, draft: currentDraft() } });
@@ -321,3 +354,5 @@ quoteForm.addEventListener('submit', action(async () => {
     byId('status').textContent = 'ההצעה נשמרה.';
     await listQuotes();
 }));
+
+openDashboard();

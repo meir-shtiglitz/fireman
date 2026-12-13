@@ -8,7 +8,7 @@ const codes = {
     SCHEDULE_CONFLICT: 409, CALENDAR_NOT_READY: 503,
 };
 
-function createOperationsRouter({ content, calendar, media, inquiries, quotes, audit, tokens, contentOnly = false }) {
+function createOperationsRouter({ content, calendar, media, inquiries, quotes, audit, tokens, verifyAdminSession, contentOnly = false }) {
     const router = express.Router();
     const json = express.json({ limit: '64kb' });
     const raw = express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '5mb' });
@@ -45,7 +45,7 @@ function createOperationsRouter({ content, calendar, media, inquiries, quotes, a
         res.status(201).json({ id });
     }));
 
-    router.use(ownerAuth(tokens));
+    router.use(ownerAuth(tokens, verifyAdminSession));
     router.get('/capabilities', (_req, res) => res.json({ content: true, bookings: !contentOnly }));
     if (contentOnly) router.use(['/events', '/quotes', '/inquiries', '/summary'], (_req, res) => {
         res.status(404).json({ error: 'FEATURE_DISABLED' });

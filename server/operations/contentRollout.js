@@ -11,6 +11,7 @@ module.exports = function mountContentRollout(app) {
     if (!['owner', 'agent'].every(key => typeof tokens[key] === 'string' && /^[a-f0-9]{64}$/.test(tokens[key])) ||
         tokens.owner === tokens.agent) throw new Error('Invalid content credentials');
     const createRouter = require('../routes/operations');
+    const { createFiremanAdminVerifier } = require('../services/firemanAdminSession');
     const createPublic = require('../routes/brandContent');
     const { createBrandContentService } = require('../services/brandContent');
     const { createMediaStore } = require('../services/operationsMedia');
@@ -21,6 +22,10 @@ module.exports = function mountContentRollout(app) {
         media: createMediaStore({ Media: PendingMedia, contentService: content, origin: 'https://fireman.msdevteam.com' }),
         audit: data => Audit.create(data),
         tokens: { owner: tokens.owner, agent: tokens.agent },
+        verifyAdminSession: createFiremanAdminVerifier({
+            User: require('../models/user'),
+            secret: process.env.TOKEN_SECRET,
+        }),
         contentOnly: true,
     }));
     app.use('/api/site-content', createPublic(content));
