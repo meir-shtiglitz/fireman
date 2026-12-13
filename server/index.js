@@ -48,6 +48,13 @@ mongoose.connect(process.env.DATABASE, {
 
 
 
+// Content runs alongside the legacy Fireman routes when provisioned for this account.
+try {
+  require('./operations/contentRollout')(app);
+} catch {
+  console.error('Fireman content dashboard could not start; legacy routes remain available');
+}
+
 app.use(cors());
 app.use(bodyParser.json());
 // app.use(bodyParser.urlencoded({extended: true}));
