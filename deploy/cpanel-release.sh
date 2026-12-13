@@ -52,13 +52,8 @@ require(process.argv[2] + '/operations/contentRollout')({ use: path => mounts.pu
 assert.deepEqual(mounts, ['/api/operations', '/api/site-content']);
 NODE
 
-if [ "$mode" = --check ]; then
-  printf 'Fireman preflight passed for %s\n' "$revision"
-  exit 0
-fi
-
-cp -p "$runtime/index.js" "$staged/index.before.js"
-candidate=$(mktemp "$runtime/.fireman-start.XXXXXXXX")
+candidate="$staged/index.next.js"
+test "$(stat -c %d "$staged")" = "$(stat -c %d "$runtime")"
 "$node" - "$candidate" "$runtime" "$staged" "$revision" <<'NODE'
 const fs = require('fs');
 const [candidate, runtime, staged, revision] = process.argv.slice(2);
@@ -71,12 +66,18 @@ fs.writeFileSync(candidate, [
 ].join('\n'));
 NODE
 "$node" --check "$candidate"
+
+if [ "$mode" = --check ]; then
+  printf 'Fireman preflight passed for %s\n' "$revision"
+  exit 0
+fi
+
+cp -p "$runtime/index.js" "$staged/index.before.js"
 chmod --reference="$runtime/index.js" "$candidate"
 mkdir -p "$runtime/tmp"
 
 rollback() {
-  local restore
-  restore=$(mktemp "$runtime/.fireman-restore.XXXXXXXX")
+  local restore="$staged/index.restore.js"
   cp -p "$staged/index.before.js" "$restore"
   mv -f "$restore" "$runtime/index.js"
   touch "$runtime/tmp/restart.txt"
