@@ -1,5 +1,6 @@
 const path = require('node:path');
 const express = require('express');
+const multer = require('multer');
 const { ContentError } = require('../services/brandContent');
 const { ownerAuth, match } = require('../services/ownerAuth');
 
@@ -12,6 +13,14 @@ function createOperationsRouter({ content, calendar, media, inquiries, quotes, a
     const router = express.Router();
     const json = express.json({ limit: '64kb' });
     const raw = express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '5mb' });
+    const multipart = multer({
+        storage: multer.memoryStorage(),
+        limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 0, parts: 2 },
+    }).single('image');
+    function parseImage(req, res, next) {
+        if (req.is('multipart/form-data')) return multipart(req, res, next);
+        return raw(req, res, next);
+    }
     const run = operation => (req, res, next) => Promise.resolve().then(() => operation(req, res)).catch(next);
     const record = (req, command, target) => audit({
         operator: req.operator, command,
@@ -68,10 +77,13 @@ function createOperationsRouter({ content, calendar, media, inquiries, quotes, a
         await record(req, 'restore_content', req.params.brand);
         res.json(await content.restore(req.params.brand, req.body.revision));
     }));
-    router.post('/assets/:brand', raw, run(async (req, res) => {
+    router.post('/assets/:brand', parseImage, run(async (req, res) => {
         await record(req, 'upload_image', req.params.brand);
-        const mimetype = req.get('content-type')?.split(';')[0].trim().toLowerCase();
-        res.status(201).json(await media.upload(req.params.brand, { mimetype, buffer: Buffer.isBuffer(req.body) ? req.body : null }));
+        const image = req.file ?? {
+            mimetype: req.get('content-type')?.split(';')[0].trim().toLowerCase(),
+            buffer: Buffer.isBuffer(req.body) ? req.body : null,
+        };
+        res.status(201).json(await media.upload(req.params.brand, image));
     }));
     router.get('/events', run(async (req, res) => {
         const { start, end, brand } = req.query;
@@ -118,6 +130,10 @@ function createOperationsRouter({ content, calendar, media, inquiries, quotes, a
     }));
     router.use((_req, res) => res.status(404).json({ error: 'NOT_FOUND' }));
     router.use((error, _req, res, _next) => {
+        if (error instanceof multer.MulterError) {
+            if (error.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'PAYLOAD_TOO_LARGE' });
+            return res.status(400).json({ error: 'INVALID_REQUEST' });
+        }
         if (error instanceof ContentError) return res.status(codes[error.code] ?? 400).json({ error: error.code, message: error.message });
         if (error.status === 413) return res.status(413).json({ error: 'PAYLOAD_TOO_LARGE' });
         if (error.status === 400) return res.status(400).json({ error: 'INVALID_REQUEST' });

@@ -19,7 +19,7 @@ async function api(route, options = {}) {
     const token = usesFiremanSession ? firemanSessionToken() : credential;
     if (token) headers.set('Authorization', 'Bearer ' + token);
     let body = options.body;
-    if (body && !(body instanceof File)) {
+    if (body && !(body instanceof FormData)) {
         headers.set('Content-Type', 'application/json');
         body = JSON.stringify(body);
     }
@@ -234,7 +234,9 @@ byId('upload-button').addEventListener('click', action(async () => {
     if (!file || file.size > 5 * 1024 * 1024) throw new Error('בחרו תמונה במשקל עד 5MB.');
     contentTarget();
     const requested = loadedBrand;
-    const result = await api('assets/' + requested, { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
+    const form = new FormData();
+    form.set('image', file);
+    const result = await api('assets/' + requested, { method: 'POST', body: form });
     if (loadedBrand !== requested) return;
     set(content, 'heroUrl', result.url);
     byId('upload').value = '';
