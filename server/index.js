@@ -60,11 +60,24 @@ try {
   console.error('Fireman content dashboard could not start; legacy routes remain available');
 }
 
+// Remote MCP is opt-in and never falls through to the public SPA.
+const { mountMcp } = require('./routes/mcp');
+const mcpConfig = require('./services/mcp/auth').config(process.env);
+if (mcpConfig) {
+  mountMcp(app, mcpConfig, require('./services/mcp/dependencies').createDependencies());
+} else {
+  mountMcp(app, null);
+}
+
 app.use(cors());
 app.use(bodyParser.json());
 // app.use(bodyParser.urlencoded({extended: true}));
 
 
+const adminAuth = require('./services/ownerAuth').ownerAuth({}, require('./services/firemanAdminSession').createFiremanAdminVerifier({
+  User: require('./models/user'), secret: process.env.TOKEN_SECRET,
+}));
+app.use(['/api/tricks', '/api/event-tricks', '/api/events', '/api/quotes', '/api/send-quote-email'], adminAuth);
 app.use('/api/users', usersRoute);
 app.use('/api/contact', contactRoute);
 app.use('/api/recommend', recommendRoute);

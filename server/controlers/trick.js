@@ -1,9 +1,11 @@
 const Trick = require('../models/trick');
 const EventTrick = require('../models/eventTrick');
+const { BRAND_FILTERS, validBrands, brandQuery } = require('../services/trickBrands');
 
 // Create a new trick
 const createTrick = async (req, res) => {
     try {
+        if (req.body.brands !== undefined && !validBrands(req.body.brands)) return res.status(400).json({ message: 'Invalid brands' });
         const trick = new Trick(req.body);
         await trick.save();
         res.status(201).json(trick);
@@ -15,8 +17,9 @@ const createTrick = async (req, res) => {
 // Get all tricks with optional filters
 const getTricks = async (req, res) => {
     try {
-        const { level, status, tags, isActive } = req.query;
-        let query = {};
+        const { level, status, tags, isActive, brand } = req.query;
+        if (brand !== undefined && brand !== '' && !BRAND_FILTERS.includes(brand)) return res.status(400).json({ message: 'Invalid brand filter' });
+        const query = brandQuery(brand);
 
         if (level) query.level = level;
         if (status) query.status = status;
@@ -49,6 +52,7 @@ const getTrickById = async (req, res) => {
 // Update trick
 const updateTrick = async (req, res) => {
     try {
+        if (req.body.brands !== undefined && !validBrands(req.body.brands)) return res.status(400).json({ message: 'Invalid brands' });
         const trick = await Trick.findById(req.params.id);
         if (!trick) {
             return res.status(404).json({ message: 'Trick not found' });
@@ -103,3 +107,4 @@ module.exports = {
     updateTrick,
     deleteTrick
 };
+

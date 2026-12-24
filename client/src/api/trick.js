@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios from './adminHttp';
 
 const API_URL = process.env.REACT_APP_API_URL || '/api';
 
@@ -46,3 +46,4 @@ export const deleteTrick = async (id) => {
         throw error;
     }
 };
+

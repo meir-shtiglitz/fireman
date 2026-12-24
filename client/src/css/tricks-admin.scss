@@ -1,0 +1,53 @@
+.tricks-admin {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: clamp(16px, 3vw, 40px);
+  text-align: right;
+  color: #17283a;
+
+  .tricks-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 22px;
+    h2 { margin: 0 0 5px; font-size: clamp(23px, 3vw, 32px); font-weight: 700; }
+    .btn { white-space: nowrap; }
+  }
+  .tricks-count { color: #536477; font-size: 14px; }
+  .tricks-filters {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    padding: 18px;
+    background: #f5f7fa;
+    border: 1px solid #e3e8ee;
+    border-radius: 10px;
+    margin-bottom: 24px;
+    .form-label { color: #465568; font-size: 14px; font-weight: 600; }
+    .form-select { background-position: left .75rem center; padding-left: 2.25rem; padding-right: .75rem; }
+  }
+  .table-responsive { border: 1px solid #e1e7ee; border-radius: 10px; }
+  .tricks-table {
+    margin: 0;
+    min-width: 790px;
+    vertical-align: middle;
+    text-align: right;
+    th { background: #f4f6f9; color: #435368; white-space: nowrap; font-size: 14px; font-weight: 600; }
+    th, td { padding: 14px 16px; border-bottom-color: #e7ebef; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .tricks-title { min-width: 130px; font-weight: 600; }
+  }
+  .trick-brand-list { display: flex; flex-wrap: wrap; gap: 5px; min-width: 120px; }
+  .trick-brand { display: inline-block; padding: 4px 9px; border-radius: 6px; font-weight: 600; font-size: 12px; white-space: nowrap; }
+  .trick-brand--ravmag { color: #5b328d; background: #efe6fa; }
+  .trick-brand--fireman { color: #9a410e; background: #fff0df; }
+  .trick-brand--unassigned { color: #4b5967; background: #e9edf1; }
+  @media (max-width: 780px) {
+    .tricks-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; }
+  }
+  @media (max-width: 360px) {
+    .tricks-filters { grid-template-columns: 1fr; }
+  }
+}

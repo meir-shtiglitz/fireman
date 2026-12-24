@@ -1,37 +1,46 @@
-import React, { useState, useEffect } from 'react';
-import { Container, Row, Col, Table, Button, Badge, Spinner, Form } from 'react-bootstrap';
+import React, { useState, useEffect, useRef } from 'react';
+import { Container, Table, Button, Badge, Spinner, Form, Alert } from 'react-bootstrap';
 import { getTricks } from '../api/trick';
 import TrickModal from './TrickModal';
+import { TRICK_BRANDS, BRAND_FILTERS, brandDefaults } from './trickBrands';
+import '../css/tricks-admin.scss';
 
 const TricksList = () => {
     const [tricks, setTricks] = useState([]);
     const [loading, setLoading] = useState(true);
     const [showModal, setShowModal] = useState(false);
     const [selectedTrick, setSelectedTrick] = useState(null);
+    const [error, setError] = useState('');
+    const requestSequence = useRef(0);
 
     // Filters
     const [levelFilter, setLevelFilter] = useState('');
+    const [brandFilter, setBrandFilter] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [activeFilter, setActiveFilter] = useState('true');
 
     useEffect(() => {
         fetchTricks();
-    }, [levelFilter, statusFilter, activeFilter]);
+        return () => { requestSequence.current++; };
+    }, [levelFilter, statusFilter, activeFilter, brandFilter]);
 
     const fetchTricks = async () => {
+        const sequence = ++requestSequence.current;
         try {
             setLoading(true);
+            setError('');
             const params = {};
+            if (brandFilter) params.brand = brandFilter;
             if (levelFilter) params.level = levelFilter;
             if (statusFilter) params.status = statusFilter;
             if (activeFilter !== '') params.isActive = activeFilter;
 
             const fetchedTricks = await getTricks(params);
-            setTricks(fetchedTricks);
+            if (sequence === requestSequence.current) setTricks(fetchedTricks);
         } catch (error) {
-            console.error('Failed to fetch tricks', error);
+            if (sequence === requestSequence.current) setError('לא ניתן לטעון את הקסמים. נסה שוב.');
         } finally {
-            setLoading(false);
+            if (sequence === requestSequence.current) setLoading(false);
         }
     };
 
@@ -76,48 +85,60 @@ const TricksList = () => {
     };
 
     return (
-        <Container fluid className="mt-4" style={{ direction: 'rtl', textAlign: 'right' }}>
-            <Row className="mb-4 align-items-center">
-                <Col md={3}>
+        <Container fluid className="tricks-admin" dir="rtl">
+            <div className="tricks-heading">
+                <div>
                     <h2>ניהול קסמים</h2>
-                </Col>
-                <Col md={2}>
-                    <Form.Select value={activeFilter} onChange={e => setActiveFilter(e.target.value)}>
+                    {!loading && !error && <span className="tricks-count">{tricks.length} קסמים</span>}
+                </div>
+                <Button variant="primary" onClick={handleCreate}>+ הוסף קסם חדש</Button>
+            </div>
+            <div className="tricks-filters">
+                <Form.Group>
+                    <Form.Label htmlFor="brand-filter">מותג</Form.Label>
+                    <Form.Select id="brand-filter" value={brandFilter} onChange={e => setBrandFilter(e.target.value)}>
+                        {BRAND_FILTERS.map(brand => <option key={brand.id} value={brand.id}>{brand.label}</option>)}
+                    </Form.Select>
+                </Form.Group>
+                <Form.Group>
+                    <Form.Label htmlFor="active-filter">פעילות</Form.Label>
+                    <Form.Select id="active-filter" value={activeFilter} onChange={e => setActiveFilter(e.target.value)}>
                         <option value="">כל הקסמים</option>
                         <option value="true">פעילים בלבד</option>
-                        <option value="false">לא פעילים (בארכיון)</option>
+                        <option value="false">בארכיון</option>
                     </Form.Select>
-                </Col>
-                <Col md={2}>
-                    <Form.Select value={levelFilter} onChange={e => setLevelFilter(e.target.value)}>
+                </Form.Group>
+                <Form.Group>
+                    <Form.Label htmlFor="level-filter">קהל יעד</Form.Label>
+                    <Form.Select id="level-filter" value={levelFilter} onChange={e => setLevelFilter(e.target.value)}>
                         <option value="">כל הקהלים</option>
                         <option value="adults">מבוגרים</option>
                         <option value="kids">ילדים</option>
                         <option value="kindergarten">גנים</option>
                         <option value="mixed">מעורב</option>
                     </Form.Select>
-                </Col>
-                <Col md={2}>
-                    <Form.Select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+                </Form.Group>
+                <Form.Group>
+                    <Form.Label htmlFor="status-filter">סטטוס</Form.Label>
+                    <Form.Select id="status-filter" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
                         <option value="">כל הסטטוסים</option>
                         <option value="ready">מוכן</option>
                         <option value="planning">בתכנון</option>
                         <option value="building">בבנייה</option>
                         <option value="idea">רעיון</option>
                     </Form.Select>
-                </Col>
-                <Col md={3} className="text-start">
-                    <Button variant="primary" onClick={handleCreate}>+ הוסף קסם חדש</Button>
-                </Col>
-            </Row>
+                </Form.Group>
+            </div>
+            {error && <Alert variant="danger">{error} <Button variant="link" onClick={fetchTricks}>נסה שוב</Button></Alert>}
 
             {loading ? (
                 <div className="text-center my-5"><Spinner animation="border" /></div>
-            ) : (
-                <Table striped bordered hover responsive>
+            ) : !error && (
+                <Table hover responsive className="tricks-table">
                     <thead>
                         <tr>
-                            <th>כותרת</th>
+                            <th>שם הקסם</th>
+                            <th>מותגים</th>
                             <th>קהל יעד</th>
                             <th>משך הזמן (דקות)</th>
                             <th>רמת אנרגיה (1-5)</th>
@@ -129,7 +150,15 @@ const TricksList = () => {
                     <tbody>
                         {tricks.length > 0 ? tricks.map(trick => (
                             <tr key={trick._id} style={{ opacity: trick.isActive ? 1 : 0.6 }}>
-                                <td>{trick.title}</td>
+                                <td className="tricks-title">{trick.title}</td>
+                                <td>
+                                    <div className="trick-brand-list">
+                                        {TRICK_BRANDS.filter(brand => (trick.brands || []).includes(brand.id)).map(brand =>
+                                            <span key={brand.id} className={'trick-brand trick-brand--' + brand.id}>{brand.label}</span>
+                                        )}
+                                        {!(trick.brands || []).length && <span className="trick-brand trick-brand--unassigned">ללא שיוך</span>}
+                                    </div>
+                                </td>
                                 <td>{translateLevel(trick.level)}</td>
                                 <td>{trick.durationMinutes}</td>
                                 <td>{trick.energyLevel}</td>
@@ -147,7 +176,7 @@ const TricksList = () => {
                             </tr>
                         )) : (
                             <tr>
-                                <td colSpan="7" className="text-center">לא נמצאו קסמים</td>
+                                <td colSpan="8" className="text-center">לא נמצאו קסמים</td>
                             </tr>
                         )}
                     </tbody>
@@ -159,6 +188,7 @@ const TricksList = () => {
                     show={showModal}
                     onHide={() => setShowModal(false)}
                     trick={selectedTrick}
+                    initialBrands={brandDefaults(brandFilter)}
                     onSave={() => {
                         setShowModal(false);
                         fetchTricks();
@@ -170,3 +200,4 @@ const TricksList = () => {
 };
 
 export default TricksList;
+

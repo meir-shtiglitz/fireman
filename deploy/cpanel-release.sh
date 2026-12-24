@@ -41,6 +41,12 @@ git -C "$source_repo" diff --quiet "$trusted_packages" "$revision" -- server/pac
 staged=$(mktemp -d "$private_dir/release.XXXXXXXX")
 git -C "$source_repo" archive "$revision:server" index.js build controlers models operations routes services | tar -x -C "$staged"
 test -f "$staged/build/index.html"
+# Refuse to deploy an old management bundle after changing the auth contract.
+# Rebuild client and commit server/build in the same release as the MCP changes.
+grep -Rql --include='*.js' 'Unexpected management API URL' "$staged/build/static/js" || {
+  printf 'Rebuild the React management client before deploying MCP changes\n' >&2
+  exit 1
+}
 ln -s "$runtime/node_modules" "$staged/node_modules"
 
 find "$staged" -path "$staged/build" -prune -o -type f -name '*.js' -print0 |
@@ -97,3 +103,4 @@ for attempt in {1..12}; do
   sleep 2
 done
 exit 1
+

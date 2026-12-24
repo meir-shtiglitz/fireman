@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Modal, Button, Form, Row, Col, Alert } from 'react-bootstrap';
 import { createTrick, updateTrick, deleteTrick } from '../api/trick';
+import { TRICK_BRANDS } from './trickBrands';
 
-const TrickModal = ({ show, onHide, trick, onSave }) => {
+const TrickModal = ({ show, onHide, trick, onSave, initialBrands = [] }) => {
     const [formData, setFormData] = useState({
         title: '',
         description: '',
@@ -12,6 +13,7 @@ const TrickModal = ({ show, onHide, trick, onSave }) => {
         status: 'idea',
         energyLevel: '',
         tags: '',
+        brands: initialBrands,
         notes: '',
         isActive: true
     });
@@ -23,6 +25,7 @@ const TrickModal = ({ show, onHide, trick, onSave }) => {
         if (trick) {
             setFormData({
                 ...trick,
+                brands: trick.brands || [],
                 props: trick.props ? trick.props.join(', ') : '',
                 tags: trick.tags ? trick.tags.join(', ') : ''
             });
@@ -37,13 +40,22 @@ const TrickModal = ({ show, onHide, trick, onSave }) => {
         }));
     };
 
+    const toggleBrand = (id, checked) => {
+        setFormData(prev => ({
+            ...prev,
+            brands: checked ? [...new Set([...prev.brands, id])] : prev.brands.filter(brand => brand !== id)
+        }));
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError('');
         setLoading(true);
 
         try {
-            const dataToSubmit = { ...formData };
+            // Submit only editable fields; do not overwrite equipment metadata updated through MCP.
+            const { title, description, props, durationMinutes, level, status, energyLevel, tags, brands, notes, isActive } = formData;
+            const dataToSubmit = { title, description, props, durationMinutes, level, status, energyLevel, tags, brands, notes, isActive };
             // Convert comma-separated strings back to arrays
             dataToSubmit.props = dataToSubmit.props.split(',').map(s => s.trim()).filter(s => s);
             dataToSubmit.tags = dataToSubmit.tags.split(',').map(s => s.trim()).filter(s => s);
@@ -110,6 +122,18 @@ const TrickModal = ({ show, onHide, trick, onSave }) => {
                             </Form.Group>
                         </Col>
                     </Row>
+
+                    <Form.Group className="mb-3" as="fieldset">
+                        <Form.Label as="legend" className="fs-6">שיוך למותגים</Form.Label>
+                        <div className="d-flex flex-wrap gap-4">
+                            {TRICK_BRANDS.map(brand => (
+                                <Form.Check key={brand.id} id={'trick-brand-' + brand.id} type="checkbox"
+                                    label={brand.label} checked={formData.brands.includes(brand.id)}
+                                    onChange={e => toggleBrand(brand.id, e.target.checked)} />
+                            ))}
+                        </div>
+                        <Form.Text>אפשר לשייך לשני המותגים, או להשאיר ללא שיוך.</Form.Text>
+                    </Form.Group>
 
                     <Row className="mb-3">
                         <Col md={4}>
@@ -233,3 +257,4 @@ const TrickModal = ({ show, onHide, trick, onSave }) => {
 };
 
 export default TrickModal;
+

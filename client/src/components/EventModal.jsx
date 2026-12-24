@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Modal, Button, Form, Row, Col, Alert, Tabs, Tab, Table, Badge } from 'react-bootstrap';
 import { createEvent, updateEvent, deleteEvent } from '../api/event';
 import { getTricks } from '../api/trick';
+import { BRAND_FILTERS, TRICK_BRANDS, matchesBrand } from './trickBrands';
 import { attachTrickToEvent, getEventTricks, updateEventTrick, removeTrickFromEvent, batchReorderTricks } from '../api/eventTrick';
 import { useNavigate } from 'react-router-dom';
 import format from 'date-fns/format';
@@ -46,6 +47,7 @@ const EventModal = ({ show, onHide, event, selectedDate, onSave }) => {
     const [allTricks, setAllTricks] = useState([]);
     const [eventTricks, setEventTricks] = useState([]);
     const [selectedTrickToAdd, setSelectedTrickToAdd] = useState('');
+    const [trickBrandFilter, setTrickBrandFilter] = useState('');
     const [draggedItemIndex, setDraggedItemIndex] = useState(null);
 
     useEffect(() => {
@@ -514,8 +516,19 @@ const EventModal = ({ show, onHide, event, selectedDate, onSave }) => {
                                         </div>
 
                                         {/* Add Trick Section */}
-                                        <Row className="mb-4 align-items-end">
-                                            <Col md={8}>
+                                        <Row className="mb-4 align-items-end g-2">
+                                            <Col md={3}>
+                                                <Form.Group>
+                                                    <Form.Label htmlFor="event-trick-brand">מותג</Form.Label>
+                                                    <Form.Select id="event-trick-brand" value={trickBrandFilter} onChange={e => {
+                                                        setTrickBrandFilter(e.target.value);
+                                                        setSelectedTrickToAdd('');
+                                                    }}>
+                                                        {BRAND_FILTERS.map(brand => <option key={brand.id} value={brand.id}>{brand.label}</option>)}
+                                                    </Form.Select>
+                                                </Form.Group>
+                                            </Col>
+                                            <Col md={6}>
                                                 <Form.Group>
                                                     <Form.Label>הוסף קסם לרשימה</Form.Label>
                                                     <Form.Select
@@ -523,15 +536,15 @@ const EventModal = ({ show, onHide, event, selectedDate, onSave }) => {
                                                         onChange={(e) => setSelectedTrickToAdd(e.target.value)}
                                                     >
                                                         <option value="">בחר קסם...</option>
-                                                        {allTricks.map(trick => (
+                                                        {allTricks.filter(trick => matchesBrand(trick, trickBrandFilter)).map(trick => (
                                                             <option key={trick._id} value={trick._id}>
-                                                                {trick.title} ({trick.durationMinutes} דק') - רמה: {trick.level}
+                                                                {trick.title} ({trick.durationMinutes} דק') - {TRICK_BRANDS.filter(brand => (trick.brands || []).includes(brand.id)).map(brand => brand.label).join(' / ') || 'ללא שיוך'}
                                                             </option>
                                                         ))}
                                                     </Form.Select>
                                                 </Form.Group>
                                             </Col>
-                                            <Col md={4} className="text-start">
+                                            <Col md={3} className="text-start">
                                                 <Button
                                                     variant="primary"
                                                     disabled={!selectedTrickToAdd || loading}
@@ -660,3 +673,4 @@ const EventModal = ({ show, onHide, event, selectedDate, onSave }) => {
 };
 
 export default EventModal;
+
