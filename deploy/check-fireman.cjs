@@ -27,7 +27,7 @@ function request(route, token) {
 }
 
 async function main() {
-    const [home, dashboard, anonymous, owner, agent, events, quotes, gated] = await Promise.all([
+    const [home, dashboard, anonymous, owner, agent, events, quotes, gated, tricks, mcp] = await Promise.all([
         request('/'),
         request('/api/operations/dashboard'),
         request('/api/operations/content/ravmag'),
@@ -36,6 +36,8 @@ async function main() {
         request('/api/events'),
         request('/api/quotes'),
         request('/api/operations/events', credentials.owner),
+        request('/api/tricks'),
+        request('/mcp'),
     ]);
     assert.equal(home.status, 200);
     assert.equal(dashboard.status, 200);
@@ -46,9 +48,11 @@ async function main() {
     assert.equal(JSON.parse(owner.body).bookings, false);
     assert.equal(agent.status, 200);
     assert.equal(typeof JSON.parse(agent.body).revision, 'number');
-    assert.equal(events.status, 200);
-    assert.equal(quotes.status, 200);
+    assert.equal(events.status, 401);
+    assert.equal(quotes.status, 401);
     assert.equal(gated.status, 404);
+    assert.equal(tricks.status, 401);
+    assert.ok([401, 404].includes(mcp.status));
     console.log('Fireman HTTPS checks passed');
 }
 
@@ -56,3 +60,4 @@ main().catch(() => {
     console.error('Fireman HTTPS checks did not pass');
     process.exitCode = 1;
 });
+
