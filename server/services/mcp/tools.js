@@ -5,12 +5,15 @@ const { publicError } = require('./production');
 const level = choice('adults', 'kids', 'kindergarten', 'mixed');
 const trickStatus = choice('idea', 'planning', 'building', 'ready');
 const brand = choice('fireman', 'ravmag');
+const { BRAND_FILTERS } = require('../trickBrands');
+const brandFilter = choice(...BRAND_FILTERS);
 const title = str(140, 1);
 const notes = str(10000);
 const page = { offset: int(0, 100000), limit: int(1, 100) };
 const trickFields = {
     title, description: notes, durationMinutes: num(0, 600), level, status: trickStatus,
     notes, isActive: bool, tags: arr(str(80, 1), 50), energyLevel: int(1, 5),
+    brands: arr(brand, 2),
 };
 const equipmentFields = {
     name: str(200, 1), quantityNeeded: int(0, 10000), quantityOwned: nullable(int(0, 10000)),
@@ -82,15 +85,15 @@ function createTools({ tricks, eventTricks, events, quotes, production, models, 
     const item = obj({ id }, ['id']);
     const update = fields => obj({ id, changes: obj(fields) }, ['id','changes']);
     const confirmed = obj({ id, confirm: bool }, ['id','confirm']);
-    read('list_tricks','List magic tricks; filter by audience, readiness or activity. Results are paginated.',
-        obj({ ...page, level, status: trickStatus, isActive: bool, tags: arr(str(80,1),20) }),
+    read('list_tricks','List magic tricks; filter by brand (shared tricks included), both, unassigned, audience, readiness or activity. Results are paginated.',
+        obj({ ...page, brand: brandFilter, level, status: trickStatus, isActive: bool, tags: arr(str(80,1),20) }),
         async ({offset,limit,tags,isActive,...query}) => paginate(await invoke(tricks.getTricks,{query:{...query,
             ...(tags?.length ? { tags: tags.join(',') } : {}), ...(isActive === undefined ? {} : {isActive:String(isActive)})}}),{offset,limit}));
     read('get_trick','Read full details of one trick, including existing equipment metadata.',item,
         ({id}) => invoke(tricks.getTrickById,{params:{id}}));
-    write('create_trick','Create a magic trick. Do not assume missing equipment is owned.',
+    write('create_trick','Create a magic trick. Set brands to ravmag, fireman, both as an array of two IDs, or leave unassigned if unknown. Do not assume missing equipment is owned.',
         obj({...trickFields, props:arr(str(200,1))},['title']),body => invoke(tricks.createTrick,{body}));
-    write('update_trick','Patch a trick by ID. Use equipment tools for component edits.',update(trickFields),
+    write('update_trick','Patch a trick by ID, including brands (array of fireman and/or ravmag; empty clears). Use equipment tools for component edits.',update(trickFields),
         ({id,changes}) => invoke(tricks.updateTrick,{params:{id},body:nonempty(changes)}));
     write('archive_trick','Mark a trick inactive; preserve historical event and show references.',confirmed,
         ({id}) => invoke(tricks.updateTrick,{params:{id},body:{isActive:false}}),true,true);
@@ -107,7 +110,7 @@ function createTools({ tricks, eventTricks, events, quotes, production, models, 
         ({trickId,name}) => production.changeEquipment({trickId,name,action:'remove'}),true);
     for (const [name,kind] of [['get_shopping_list','shopping'],['get_preparation_list','preparation']]) {
         read(name,'List outstanding '+kind+' items; unknown ownership or preparation is explicitly identified.',
-            obj({trickId:id,brandLevel:level,...page}),
+            obj({trickId:id,brand:brandFilter,brandLevel:level,...page}),
             async ({offset,limit,...filter}) => paginate(await production.tasks({...filter,kind}),{offset,limit}));
     }
     read('list_shows','List reusable show templates (distinct from scheduled events).',
@@ -182,3 +185,4 @@ function createTools({ tricks, eventTricks, events, quotes, production, models, 
     return list;
 }
 module.exports={createTools,invoke,paginate};
+

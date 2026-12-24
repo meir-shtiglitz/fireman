@@ -5,7 +5,7 @@ server-initiated SSE; GET/DELETE return 405). Existing CRUD controllers and
 brand-content service are reused; no second trick/event/quote data store exists.
 
 ## Available operations
-- Tricks: list, details, create, patch, archive (not hard delete).
+- Tricks: list, details, create, patch, archive (not hard delete); assign one or both brands and filter by brand, both, or unassigned.
 - Components: list, add, update/rename, remove; stock quantity and preparation state.
 - Shopping and preparation: outstanding items including unknown inventory.
 - Reusable show templates: create, list, read, update ordered lineup with version.
@@ -14,6 +14,15 @@ brand-content service are reused; no second trick/event/quote data store exists.
 - Both brands' website content: read, save draft, publish or restore (distinct permission).
 - No arbitrary database access, user management, credentials, image uploads, or bulk deletion.
   Existing non-management public routes are not part of this MCP feature.
+
+Each trick has a separate `brands` array containing zero, one or both of
+`ravmag` and `fireman`. Missing/empty arrays are unassigned; no existing trick
+is automatically categorized by its audience or title. The REST query parameter
+`brand` and MCP `list_tricks`, `get_shopping_list`, and `get_preparation_list`
+accept `ravmag`, `fireman`, `both`, or `unassigned`. Single-brand filters
+include shared tricks. In the React admin, the list and event trick picker have
+brand filters, and the trick editor has two checkboxes. Creating a trick while
+a specific brand filter is selected preselects that brand for convenience.
 
 The existing trick.props list remains canonical. Equipment metadata is keyed by
 the component name on the same trick document; unknown stock is represented as
@@ -105,3 +114,4 @@ No new SDK dependency was added because the current cPanel deployment pins Node
 16 and explicitly forbids changing the server package manifests. Plan a supported
 Node runtime upgrade and SDK migration; run MCP Inspector compatibility tests
 before production use.
+

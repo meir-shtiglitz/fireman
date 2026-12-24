@@ -4,6 +4,7 @@ const { config, verifiedIdentity, createAuthenticator } = require('../services/m
 const { createProtocol } = require('../services/mcp/protocol');
 const { createTools } = require('../services/mcp/tools');
 const { equipmentView, createProduction } = require('../services/mcp/production');
+const { validBrands, brandQuery } = require('../services/trickBrands');
 
 (async () => {
     const resource='https://example.test/mcp', issuer='https://auth.example.test';
@@ -20,13 +21,22 @@ const { equipmentView, createProduction } = require('../services/mcp/production'
     assert.equal(await auth(undefined),null);
     assert.equal((await auth('Bearer opaque')).subject,'owner');
     const identities={read:verifiedIdentity({...token,scope:'fireman.read'},cfg),all:verifiedIdentity(token,cfg)};
-    const calls=[], audit=[];
+    const calls=[], audit=[], queries=[], taskQueries=[];
+    assert.ok(validBrands([]) && validBrands(['ravmag']) && validBrands(['ravmag','fireman']));
+    assert.equal(validBrands(['other']),false);
+    assert.equal(validBrands(['ravmag','ravmag']),false);
+    assert.equal(validBrands('ravmag'),false);
+    assert.deepEqual(brandQuery('ravmag'),{brands:'ravmag'});
+    assert.deepEqual(brandQuery('both'),{brands:{$all:['ravmag','fireman']}});
+    assert.deepEqual(brandQuery('unassigned'),{$or:[{brands:null},{brands:{$size:0}}]});
+    assert.throws(()=>brandQuery({$ne:null}));
+
     const fake=(req,res)=>{calls.push(req);res.status(200).json({ok:true})};
     const trickId='a'.repeat(24),eventId='b'.repeat(24);
     const tools=createTools({
-        tricks:{getTricks:(_req,res)=>res.json([{title:'Book'}]),getTrickById:fake,createTrick:fake,updateTrick:fake},
+        tricks:{getTricks:(req,res)=>{queries.push(req.query);res.json([{title:'Book'}])},getTrickById:fake,createTrick:fake,updateTrick:fake},
         eventTricks:{getEventTricks:(_req,res)=>res.json([{_id:trickId}]),batchReorder:fake},
-        events:{createEvent:fake},quotes:{},production:{},models:{},content:{},
+        events:{createEvent:fake},quotes:{},production:{tasks:async query=>{taskQueries.push(query);return []}},models:{},content:{},
     });
     const dispatch=createProtocol({tools,audit:async value=>audit.push(value)});
     const request=(method,params,identity=identities.all)=>dispatch({jsonrpc:'2.0',id:1,method,params},identity);
@@ -39,13 +49,21 @@ const { equipmentView, createProduction } = require('../services/mcp/production'
     assert.equal((await call('create_trick',{title:'Test'},identities.read)).error.code,-32602);
     assert.equal((await call('create_trick',{title:'Test',_id:'bad'})).error.code,-32602);
     assert.equal((await call('create_trick',{title:'Test',energyLevel:6})).error.code,-32602);
-    assert.equal((await call('create_trick',{title:'Test',props:['box']})).result.structuredContent.data.ok,true);
+    assert.equal((await call('create_trick',{title:'Test',brands:['bad']})).error.code,-32602);
+    assert.equal((await call('create_trick',{title:'Test',props:['box'],brands:['ravmag','fireman']})).result.structuredContent.data.ok,true);
+    assert.deepEqual(calls.at(-1).body.brands,['ravmag','fireman']);
     assert.equal(calls.length,1);assert.equal(audit.length,1);
     assert.equal((await call('archive_trick',{id:trickId,confirm:false})).result.isError,true);
     assert.equal(calls.length,1);
     assert.equal(await dispatch({jsonrpc:'2.0',method:'tools/call',params:{name:'create_trick',arguments:{title:'No'}}},identities.all),null);
     assert.equal(calls.length,1);
-    assert.equal((await call('list_tricks',{})).result.structuredContent.data.items[0].title,'Book');
+    assert.equal((await call('list_tricks',{brand:'ravmag'})).result.structuredContent.data.items[0].title,'Book');
+    assert.equal(queries.at(-1).brand,'ravmag');
+    assert.equal((await call('list_tricks',{brand:'bad'})).error.code,-32602);
+    await call('get_shopping_list',{brand:'fireman'});
+    await call('get_preparation_list',{brand:'both'});
+    assert.equal(taskQueries[0].brand,'fireman');
+    assert.equal(taskQueries[1].brand,'both');
     assert.equal((await call('reorder_event_tricks',{eventId,linkIds:[eventId],confirm:true})).result.isError,true);
     assert.equal((await call('reorder_event_tricks',{eventId,linkIds:[trickId],confirm:true})).result.structuredContent.data.ok,true);
     assert.equal(calls.at(-1).body.orders[0]._id,trickId);
@@ -71,3 +89,4 @@ const { equipmentView, createProduction } = require('../services/mcp/production'
     assert.equal(called,false);
     console.log('MCP protocol, OAuth identity, scopes, schema validation, audit, ordering and equipment tests passed ('+allList.length+' tools).');
 })().catch(error=>{console.error(error);process.exitCode=1});
+

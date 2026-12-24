@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { BRANDS, validBrands } = require('../services/trickBrands');
 
 // The legacy props array is the canonical list of component names.
 const equipmentSchema = new mongoose.Schema({
@@ -22,6 +23,11 @@ const trickSchema = new mongoose.Schema({
         type: String
     }],
     equipment: [equipmentSchema],
+    brands: {
+        type: [{ type: String, enum: BRANDS }],
+        default: [],
+        validate: { validator: validBrands, message: 'Choose Fireman, Ravmag, both, or neither' }
+    },
     durationMinutes: {
         type: Number
     },
@@ -61,4 +67,5 @@ trickSchema.pre('validate', function(next) {
 });
 
 module.exports = mongoose.model('trick', trickSchema);
+
 

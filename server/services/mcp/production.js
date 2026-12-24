@@ -1,4 +1,5 @@
 'use strict';
+const { brandQuery } = require('../trickBrands');
 
 // Shared domain actions for structured equipment and reusable show templates.
 function publicError(message) { return Object.assign(new Error(message), { publicMessage: message }); }
@@ -42,15 +43,15 @@ function createProduction({ Trick, Show }) {
         await trick.save();
         return equipmentView(trick);
     }
-    async function tasks({ trickId, brandLevel, kind }) {
-        const filter = { isActive: true };
+    async function tasks({ trickId, brand, brandLevel, kind }) {
+        const filter = { isActive: true, ...brandQuery(brand) };
         if (trickId) filter._id = trickId;
         if (brandLevel) filter.level = brandLevel;
-        const tricks = await Trick.find(filter).select('title props equipment').sort('title').lean();
+        const tricks = await Trick.find(filter).select('title props equipment brands').sort('title').lean();
         return tricks.flatMap(trick => equipmentView(trick).filter(item =>
             kind === 'shopping' ? item.quantityOwned === null || item.quantityOwned < item.quantityNeeded :
                 !['ready', 'not_required'].includes(item.preparation)
-        ).map(item => ({ trickId: trick._id, trick: trick.title, ...item,
+        ).map(item => ({ trickId: trick._id, trick: trick.title, brands: trick.brands || [], ...item,
             shortage: item.quantityOwned === null ? null : Math.max(0, item.quantityNeeded - item.quantityOwned) })));
     }
     async function validateLineup(tricks) {
@@ -78,3 +79,4 @@ function createProduction({ Trick, Show }) {
 }
 
 module.exports = { createProduction, equipmentView, publicError };
+
